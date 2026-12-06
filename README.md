@@ -1,2 +1,108 @@
-# trustvault-secure-document-sharing
-trustvault-secure-document-sharing
+# Vaultline — Secure document sharing
+
+Vaultline is a Next.js app backed by Supabase Auth, PostgreSQL Row Level
+Security (RLS), and a private Supabase Storage bucket. It uses real
+authentication; there is no mock sign-in or demo-data fallback.
+
+## Local setup
+
+Requirements: Node.js 20.19 or later, Docker, and Docker Compose.
+
+1. Install the project dependencies:
+
+   ```sh
+   npm install
+   ```
+
+2. Start the local Supabase services (Auth, PostgreSQL, Storage, and Studio):
+
+   ```sh
+   npx supabase start
+   ```
+
+3. Copy the local API URL and keys printed by Supabase into `.env.local`.
+   You can print them again with `npx supabase status -o env`:
+
+   ```sh
+   cp .env.example .env.local
+   ```
+
+   Set `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_URL` to the local API URL,
+   `NEXT_PUBLIC_SUPABASE_ANON_KEY` to the anon key, and
+   `SUPABASE_SERVICE_ROLE_KEY` to the service-role key. The service-role key
+   must remain server-only and must never be committed.
+
+4. Apply the migration and run the database authorization tests:
+
+   ```sh
+   npx supabase db reset
+   npx supabase test db
+   ```
+
+5. Start the app directly:
+
+   ```sh
+   npm run dev
+   ```
+
+   Or use Docker Compose for the app container while Supabase runs locally:
+
+   ```sh
+   docker compose --env-file .env.local up --build
+   ```
+
+   Open [http://localhost:3000](http://localhost:3000). Supabase Studio is
+   available at [http://localhost:54323](http://localhost:54323).
+
+The local Supabase stack uses Docker. With Compose, the browser-facing URL is
+`http://localhost:54321`, while the app container uses
+`http://host.docker.internal:54321` for server-side requests.
+
+## Security model
+
+- Document rows, shares, and audit records have RLS enabled. A document ID is
+  not an authorization credential.
+- Uploads go to a private bucket under a per-user storage path. Direct Storage
+  reads are restricted to owners and recipients with download permission.
+- Sharing and revocation use database functions that verify the current
+  authenticated owner. Recipients must have a registered Supabase Auth account.
+- The content route re-checks the current database permission for every
+  request. It does not issue reusable signed URLs, so revoked and expired
+  grants stop working immediately.
+- View-only grants are denied the download endpoint and direct Storage reads.
+  The inline preview is still content delivered to the viewer's browser; no
+  web application can prevent screenshots or copying content that it displays.
+  Use a managed DRM viewer if that stronger guarantee is required.
+- Uploads are limited to PDF, PNG, JPEG, or plain-text files up to 25 MB.
+
+## Deploy to Vercel
+
+1. Create a Supabase project and apply the checked-in migration:
+
+   ```sh
+   npx supabase link --project-ref YOUR_PROJECT_REF
+   npx supabase db push
+   ```
+
+2. Add these Vercel environment variables for the appropriate deployment
+   environments:
+
+   - `NEXT_PUBLIC_SUPABASE_URL` — Supabase project URL.
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — Supabase publishable/anon key.
+   - `SUPABASE_URL` — Supabase project URL for server-side access.
+   - `SUPABASE_SERVICE_ROLE_KEY` — service-role secret, server-side only.
+
+3. In Supabase Auth settings, set the production site URL and redirect allow
+   list to the deployed Vercel domain. Enable email confirmation and any
+   organization-required MFA/authentication policies.
+
+The service-role key is used only by the server-side content route after a
+user-scoped session and permission check. Never expose it to browser code.
+
+## Validation
+
+```sh
+npm run lint
+npm run build
+npx supabase test db
+```
