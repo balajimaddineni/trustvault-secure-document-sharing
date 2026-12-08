@@ -1,3 +1,4 @@
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { AuthPanel } from "@/components/auth-panel";
 import { Workspace } from "@/components/workspace";
 import { isSupabaseServerConfigured } from "@/lib/supabase/server-config";
@@ -14,7 +15,7 @@ export default async function Home() {
     error: authError,
   } = await supabase.auth.getUser();
 
-  if (authError) {
+  if (authError && !isAuthSessionMissingError(authError)) {
     throw new Error(`Could not verify the current session: ${authError.message}`);
   }
 
