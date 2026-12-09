@@ -28,6 +28,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useCallback,
   type ChangeEvent,
   type FormEvent,
   type ReactNode,
@@ -68,6 +69,16 @@ export function Workspace({ user, documents, shares }: WorkspaceProps) {
   const [shareDocument, setShareDocument] = useState<DocumentRow | null>(null);
   const [previewDocument, setPreviewDocument] = useState<DocumentRow | null>(null);
   const [now, setNow] = useState(0);
+
+  const handlePreviewAccessLost = useCallback((revoked: boolean) => {
+    setPreviewDocument(null);
+    setErrorMessage(
+      revoked
+        ? "Access to this document was revoked or expired."
+        : "Could not verify access. The preview was closed.",
+    );
+    if (revoked) router.refresh();
+  }, [router]);
 
   useEffect(() => {
     const refresh = () => setNow(Date.now());
@@ -412,6 +423,7 @@ export function Workspace({ user, documents, shares }: WorkspaceProps) {
             )
           }
           onClose={() => setPreviewDocument(null)}
+          onAccessLost={handlePreviewAccessLost}
         />
       )}
     </main>
@@ -569,11 +581,42 @@ function PreviewDialog({
   document,
   canDownload,
   onClose,
+  onAccessLost,
 }: {
   document: DocumentRow;
   canDownload: boolean;
   onClose: () => void;
+  onAccessLost: (revoked: boolean) => void;
 }) {
+  useEffect(() => {
+    let active = true;
+    let timer: number;
+
+    async function verifyAccess() {
+      try {
+        const response = await fetch(`/api/documents/${document.id}/access`, {
+          cache: "no-store",
+        });
+        if (!active) return;
+        if (!response.ok) {
+          onAccessLost(response.status === 404);
+          return;
+        }
+      } catch {
+        if (active) onAccessLost(false);
+        return;
+      }
+
+      if (active) timer = window.setTimeout(verifyAccess, 5_000);
+    }
+
+    timer = window.setTimeout(verifyAccess, 5_000);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [document.id, onAccessLost]);
+
   return (
     <div className="modal-backdrop preview-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section className="preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-title">
