@@ -593,7 +593,7 @@ function PreviewDialog({
           className="document-preview-frame"
           src={`/api/documents/${document.id}/content`}
           title={`Preview of ${document.name}`}
-          sandbox=""
+          sandbox={document.mime_type === "application/pdf" ? undefined : ""}
         />
         {!canDownload && (
           <div className="view-only-banner"><ShieldCheck size={15} /> View-only access — downloading is not permitted.</div>
