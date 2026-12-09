@@ -67,16 +67,6 @@ export async function GET(
     return jsonError("This document is view-only.", 403);
   }
 
-  const action = downloadRequested ? "download" : "preview";
-  const { error: auditError } = await supabase.rpc("record_document_access", {
-    p_document_id: document.id,
-    p_action: action,
-  });
-  if (auditError) {
-    console.error("Document access audit failed:", auditError.message);
-    return jsonError("Could not record document access.", 500);
-  }
-
   const admin = createStorageAdminClient();
   const { data: file, error: storageError } = await admin.storage
     .from("documents")
@@ -85,6 +75,19 @@ export async function GET(
   if (storageError || !file) {
     console.error("Document retrieval failed:", storageError?.message ?? "No file returned.");
     return jsonError("The document could not be retrieved.", 502);
+  }
+
+  const action = downloadRequested ? "download" : "preview";
+  const { error: auditError } = await supabase.rpc("record_document_access", {
+    p_document_id: document.id,
+    p_action: action,
+  });
+  if (auditError?.code === "42501") {
+    return jsonError("Document access was revoked or expired.", 404);
+  }
+  if (auditError) {
+    console.error("Document access audit failed:", auditError.message);
+    return jsonError("Could not record document access.", 500);
   }
 
   const encodedName = encodeURIComponent(document.name).replace(
