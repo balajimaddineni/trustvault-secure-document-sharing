@@ -80,11 +80,13 @@ export function Workspace({
 }: WorkspaceProps) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [shareDocument, setShareDocument] = useState<DocumentRow | null>(null);
   const [previewDocument, setPreviewDocument] = useState<DocumentRow | null>(null);
   const [now, setNow] = useState(0);
@@ -108,6 +110,29 @@ export function Workspace({
       window.clearInterval(interval);
     };
   }, []);
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+
+    function handlePointerDown(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !profileMenuRef.current?.contains(event.target)
+      ) {
+        setProfileMenuOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setProfileMenuOpen(false);
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [profileMenuOpen]);
   const activeShares = useMemo(
     () =>
       shares.filter(
@@ -244,9 +269,38 @@ export function Workspace({
           </div>
           <div className="topbar-right">
             <span className="protected-indicator"><span /> Permission checks on every request</span>
-            <button className="user-avatar topbar-avatar" aria-label={`Signed in as ${user.email}`}>
-              {initials}
-            </button>
+            <div className="profile-menu-container" ref={profileMenuRef}>
+              <button
+                className="profile-menu-trigger"
+                aria-label="Open account menu"
+                aria-haspopup="menu"
+                aria-expanded={profileMenuOpen}
+                aria-controls="profile-menu"
+                onClick={() => setProfileMenuOpen((open) => !open)}
+              >
+                <span className="user-avatar topbar-avatar">{initials}</span>
+                <ChevronDown size={14} aria-hidden="true" />
+              </button>
+              {profileMenuOpen && (
+                <div className="profile-menu" id="profile-menu" role="menu">
+                  <div className="profile-menu-account">
+                    <span>Signed in as</span>
+                    <strong title={user.email}>{user.email}</strong>
+                  </div>
+                  <button
+                    className="profile-menu-signout"
+                    role="menuitem"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      void signOut();
+                    }}
+                  >
+                    <LogOut size={15} />
+                    Sign out
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
