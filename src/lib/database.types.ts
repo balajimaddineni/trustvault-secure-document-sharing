@@ -62,19 +62,25 @@ export interface Database {
       audit_logs: {
         Row: {
           id: string;
+          sequence_id: number;
           document_id: string | null;
           actor_id: string | null;
           action: string;
           target_user_id: string | null;
           created_at: string;
+          previous_hash: string;
+          entry_hash: string;
         };
         Insert: {
           id?: string;
+          sequence_id?: number;
           document_id?: string | null;
           actor_id?: string | null;
           action: string;
           target_user_id?: string | null;
           created_at?: string;
+          previous_hash?: string;
+          entry_hash?: string;
         };
         Update: Partial<Database["public"]["Tables"]["audit_logs"]["Insert"]>;
         Relationships: [];
@@ -98,6 +104,14 @@ export interface Database {
       record_document_access: {
         Args: { p_document_id: string; p_action: "preview" | "download" };
         Returns: undefined;
+      };
+      record_auth_event: {
+        Args: { p_action: "login" | "signup" };
+        Returns: undefined;
+      };
+      verify_audit_log_chain: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
       };
     };
     Enums: {

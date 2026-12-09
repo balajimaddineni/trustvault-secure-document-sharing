@@ -73,6 +73,17 @@ The local Supabase stack uses Docker. With Compose, the browser-facing URL is
   The inline preview is still content delivered to the viewer's browser; no
   web application can prevent screenshots or copying content that it displays.
   Use a managed DRM viewer if that stronger guarantee is required.
+- Upload, share, revoke, preview, download, and authenticated sign-in events
+  are written to the audit log. Owners can review document activity in the
+  workspace; users can see their own account authentication events. Database
+  triggers reject audit-row updates, deletes, and truncation, and a SHA-256
+  hash chain is checked when the workspace loads.
+- The hash chain detects changes within the application database-role
+  boundary; a database owner or superuser who can alter the schema can bypass
+  these controls or rebuild the chain. This is not an independently anchored
+  or externally retained audit archive. Failed sign-in attempts and sign-ups
+  that require email confirmation are not recorded by the authenticated
+  application flow.
 - Uploads are limited to PDF, PNG, JPEG, or plain-text files up to 25 MB.
 
 ## Deploy to Vercel

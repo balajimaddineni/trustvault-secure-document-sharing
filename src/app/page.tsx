@@ -46,11 +46,30 @@ export default async function Home() {
     throw new Error(`Could not load document access: ${shareError.message}`);
   }
 
+  const [{ data: auditLogs, error: auditError }, { data: auditIntegrity, error: integrityError }] =
+    await Promise.all([
+      supabase
+        .from("audit_logs")
+        .select("id, sequence_id, document_id, actor_id, action, target_user_id, created_at, previous_hash, entry_hash")
+        .order("sequence_id", { ascending: false })
+        .limit(50),
+      supabase.rpc("verify_audit_log_chain"),
+    ]);
+
+  if (auditError) {
+    throw new Error(`Could not load audit history: ${auditError.message}`);
+  }
+  if (integrityError) {
+    throw new Error(`Could not verify audit history: ${integrityError.message}`);
+  }
+
   return (
     <Workspace
       user={{ id: user.id, email: user.email ?? "Account" }}
       documents={documents ?? []}
       shares={shares ?? []}
+      auditLogs={auditLogs ?? []}
+      auditIntegrity={auditIntegrity}
     />
   );
 }

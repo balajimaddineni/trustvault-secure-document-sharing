@@ -54,7 +54,7 @@ RLS.
 | An attacker obtains the service-role/secret key | Project-wide database and Storage access, bypassing RLS | The key is read only in a server-only module and must be configured as a non-public Vercel secret; it is not part of browser configuration | Rotate the key immediately if exposed. Restrict Vercel project access and environment-variable visibility; never log or commit it. |
 | Cross-site requests trigger upload/share/revoke actions | Unauthorized state changes using a victim's session | Mutating routes require a matching `Origin` and authenticated session; sharing/revocation also enforce owner checks in the database | Keep same-origin enforcement for new state-changing routes and test missing or mismatched Origin headers. |
 | Database permission changes or schema drift break access checks | Availability loss or accidentally permissive behavior | Explicit RLS policies and grants are included in versioned migrations; database security tests exercise isolation, view-only restrictions, owner-only share/revoke, and revocation | Run migrations and tests against the hosted project before release. Local tests do not alone prove production configuration matches. |
-| Audit records are altered or important events are omitted | Reduced accountability or incident-response evidence | Share, revoke, preview, and download events are inserted by database functions; authenticated users have read-only access to audit rows and owners can inspect their document logs at the database layer | Upload and login events are not currently recorded. There is no application audit-log UI/admin view or database trigger preventing privileged database operators from changing rows. Treat audit logging as incomplete until these are addressed. |
+| Audit records are altered or important events are omitted | Reduced accountability or incident-response evidence | Upload, share, revoke, preview, download, and authenticated login/signup events are logged; owners can inspect document history in the workspace; update/delete/truncate triggers and grants enforce append-only behavior for application roles; a SHA-256 hash chain is verified when the workspace loads | Failed sign-in attempts and sign-ups requiring email confirmation are not recorded. A database owner/superuser can alter the schema or rebuild the chain; the chain is not anchored outside the database. Add independent export/anchoring and retention controls for stronger tamper evidence. |
 | Long-lived authenticated session is left on a shared or compromised device | Another person may act as the signed-in user | Supabase Auth manages sessions; server requests verify the current user, and the UI has sign-out | Configure an appropriate session lifetime, inactivity policy, and MFA requirements in Supabase for the deployment's risk profile. A valid session remains usable until revoked or expired. |
 | Malicious content is rendered inline | Browser-side script or parser abuse, phishing, or user deception | Supported content types are restricted; responses use `nosniff` and a restrictive Content Security Policy; the preview iframe is sandboxed | Keep preview formats narrow and headers restrictive. Consider forcing download for formats not needed for inline preview and use malware scanning for production. |
 
@@ -68,6 +68,9 @@ checks:
 - View-only access cannot record a download.
 - A recipient cannot share or revoke another owner's document.
 - A revoked recipient loses metadata and preview access.
+- Upload, preview, and login actions generate attributable audit records.
+- Application users cannot mutate audit history; update, delete, and truncate
+  attempts are rejected, and the hash chain remains valid.
 
 Run locally after starting Supabase and applying migrations:
 
@@ -81,13 +84,11 @@ The application has also been linted, type-checked, and production-built.
 
 ## Prioritized follow-up
 
-1. Add an audit screen for owners and define whether administrators need an
-   organization-wide view.
-2. Record upload and authentication events, including failed attempts if
-   required by the audit policy.
-3. Enforce append-only audit behavior at the database layer for the
-   application roles, and define retention/export requirements.
-4. Add server-side file-content validation and malware scanning based on the
+1. Apply the latest migration and verify the audit UI and hash check against
+   the production Supabase project.
+2. Define audit retention and independently export or anchor chain checkpoints
+   if evidence must remain verifiable against database-owner changes.
+3. Add server-side file-content validation and malware scanning based on the
    expected users and data classification.
-5. Define production session expiration, MFA, email confirmation, backups,
+4. Define production session expiration, MFA, email confirmation, backups,
    incident response, and secret-rotation procedures.

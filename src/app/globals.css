@@ -600,6 +600,50 @@ a {
   background: #fcfdfd;
 }
 
+.audit-panel {
+  margin-top: 18px;
+}
+
+.audit-integrity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.audit-integrity.verified {
+  color: #26734f;
+  background: #edf6f1;
+}
+
+.audit-integrity.failed {
+  color: #a33a32;
+  background: #fff0ef;
+}
+
+.audit-table {
+  min-width: 760px;
+}
+
+.audit-table td {
+  height: 52px;
+}
+
+.audit-hash {
+  color: #697889;
+  font-size: 10px;
+}
+
+.audit-empty {
+  padding: 24px 21px;
+  color: #8a95a2;
+  font-size: 11px;
+}
+
 .file-name-cell {
   display: flex;
   align-items: center;
