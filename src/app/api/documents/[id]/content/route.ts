@@ -97,6 +97,10 @@ export async function GET(
   const fallbackName = document.name
     .replace(/[^\x20-\x7e]/g, "_")
     .replace(/["\\;]/g, "_");
+  const contentSecurityPolicy =
+    document.mime_type === "application/pdf" && !downloadRequested
+      ? "default-src 'none'; frame-ancestors 'self'"
+      : "default-src 'none'; sandbox; frame-ancestors 'self'";
 
   return new Response(file, {
     status: 200,
@@ -106,7 +110,7 @@ export async function GET(
       "Cache-Control": "private, no-store, max-age=0",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
-      "Content-Security-Policy": "default-src 'none'; sandbox; frame-ancestors 'self'",
+      "Content-Security-Policy": contentSecurityPolicy,
     },
   });
 }
