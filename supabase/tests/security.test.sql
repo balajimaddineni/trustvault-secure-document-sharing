@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(16);
 
 insert into auth.users (
   id, email, encrypted_password, email_confirmed_at,
@@ -129,10 +129,94 @@ select throws_ok(
   'a non-owner cannot revoke access to a document'
 );
 
+select lives_ok(
+  $$ select public.record_document_access(
+       '20000000-0000-4000-8000-000000000001', 'preview'
+     ) $$,
+  'an active view-only recipient can preview a document'
+);
+
+select lives_ok(
+  $$ select public.record_auth_event('login') $$,
+  'an authenticated account can record a login event'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.audit_logs
+    where actor_id = '10000000-0000-4000-8000-000000000002'
+      and document_id is null
+      and action = 'login'
+  ),
+  1,
+  'an account can read its own authentication audit event'
+);
+
+select is(
+  (select public.verify_audit_log_chain()),
+  true,
+  'the audit hash chain verifies after appending events'
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',
+  true
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.audit_logs
+    where document_id = '20000000-0000-4000-8000-000000000001'
+      and actor_id = '10000000-0000-4000-8000-000000000001'
+      and action = 'upload'
+  ),
+  1,
+  'uploading document metadata automatically records an upload event'
+);
+
+reset role;
+select throws_ok(
+  $$ update public.audit_logs set action = 'login'
+     where document_id = '20000000-0000-4000-8000-000000000001'
+       and action = 'upload' $$,
+  '55000',
+  'audit logs are append-only',
+  'audit log updates are rejected'
+);
+
+select throws_ok(
+  $$ delete from public.audit_logs
+     where document_id = '20000000-0000-4000-8000-000000000001'
+       and action = 'upload' $$,
+  '55000',
+  'audit logs are append-only',
+  'audit log deletes are rejected'
+);
+
+select throws_ok(
+  $$ truncate public.audit_logs $$,
+  '55000',
+  'audit logs are append-only',
+  'audit log truncation is rejected'
+);
+
+select is(
+  (select public.verify_audit_log_chain()),
+  true,
+  'the hash chain remains valid after rejected mutations'
+);
+
 reset role;
 update public.document_shares
 set revoked_at = now()
 where id = '30000000-0000-4000-8000-000000000001';
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 select set_config(

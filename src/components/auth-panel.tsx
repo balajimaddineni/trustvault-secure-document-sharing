@@ -27,17 +27,50 @@ export function AuthPanel() {
         ? await supabase.auth.signInWithPassword({ email, password })
         : await supabase.auth.signUp({ email, password });
 
-    setBusy(false);
     if (result.error) {
+      setBusy(false);
       setErrorMessage(result.error.message);
       return;
     }
 
+    if (result.data.session) {
+      let auditFailed = false;
+      try {
+        const auditResponse = await fetch("/api/audit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: mode === "sign-in" ? "login" : "signup" }),
+        });
+        auditFailed = !auditResponse.ok;
+      } catch {
+        auditFailed = true;
+      }
+
+      if (auditFailed) {
+        let sessionCleared = false;
+        try {
+          const { error } = await supabase.auth.signOut();
+          sessionCleared = !error;
+        } catch {
+          sessionCleared = false;
+        }
+        setBusy(false);
+        setErrorMessage(
+          sessionCleared
+            ? "Could not record this authentication event. Please try again."
+            : "Could not record this authentication event or clear the session. Please sign out and try again.",
+        );
+        return;
+      }
+    }
+
     if (mode === "sign-up" && !result.data.session) {
+      setBusy(false);
       setNotice("Check your inbox to confirm your email before signing in.");
       return;
     }
 
+    setBusy(false);
     router.replace("/");
     router.refresh();
   }

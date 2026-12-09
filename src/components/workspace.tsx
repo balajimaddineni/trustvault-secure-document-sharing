@@ -51,14 +51,33 @@ type ShareRow = Pick<
   | "expires_at"
   | "revoked_at"
 >;
+type AuditLogRow = Pick<
+  Database["public"]["Tables"]["audit_logs"]["Row"],
+  | "id"
+  | "sequence_id"
+  | "document_id"
+  | "actor_id"
+  | "action"
+  | "target_user_id"
+  | "created_at"
+  | "entry_hash"
+>;
 type WorkspaceProps = {
   user: { id: string; email: string };
   documents: DocumentRow[];
   shares: ShareRow[];
+  auditLogs: AuditLogRow[];
+  auditIntegrity: boolean;
 };
 type Tab = "all" | "shared";
 
-export function Workspace({ user, documents, shares }: WorkspaceProps) {
+export function Workspace({
+  user,
+  documents,
+  shares,
+  auditLogs,
+  auditIntegrity,
+}: WorkspaceProps) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<Tab>("all");
@@ -395,6 +414,56 @@ export function Workspace({ user, documents, shares }: WorkspaceProps) {
             )}
           </section>
 
+          <section className="documents-panel audit-panel" aria-labelledby="audit-title">
+            <div className="panel-heading">
+              <div>
+                <h2 id="audit-title">Audit history</h2>
+                <p>Latest {auditLogs.length} events visible to this account</p>
+              </div>
+              <span className={`audit-integrity ${auditIntegrity ? "verified" : "failed"}`}>
+                {auditIntegrity ? <ShieldCheck size={14} /> : <X size={14} />}
+                {auditIntegrity ? "Hash chain verified" : "Integrity check failed"}
+              </span>
+            </div>
+            {auditLogs.length ? (
+              <div className="table-scroll">
+                <table className="document-table audit-table">
+                  <thead>
+                    <tr>
+                      <th>EVENT</th>
+                      <th>DOCUMENT</th>
+                      <th>ACTOR</th>
+                      <th>TARGET</th>
+                      <th>TIME</th>
+                      <th>ENTRY HASH</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {auditLogs.map((entry) => (
+                      <tr key={entry.id}>
+                        <td>{auditActionLabel(entry.action)}</td>
+                        <td>
+                          {documents.find((document) => document.id === entry.document_id)?.name ??
+                            (entry.document_id ? "Document" : "Account")}
+                        </td>
+                        <td>{entry.actor_id === user.id ? "You" : shortId(entry.actor_id)}</td>
+                        <td>{shortId(entry.target_user_id)}</td>
+                        <td>{formatDateTime(entry.created_at)}</td>
+                        <td>
+                          <code className="audit-hash" title={entry.entry_hash}>
+                            {entry.entry_hash.slice(0, 12)}…
+                          </code>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="audit-empty">Document activity will appear here.</div>
+            )}
+          </section>
+
           <div className="footer-assurance">
             <ShieldCheck size={16} />
             <span>Access is revalidated for each request. Revoked permissions take effect immediately.</span>
@@ -666,4 +735,31 @@ function formatBytes(bytes: number) {
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(value));
+}
+
+function formatDateTime(value: string) {
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+
+function auditActionLabel(action: string) {
+  const labels: Record<string, string> = {
+    shared: "Access granted",
+    revoked: "Access revoked",
+    preview: "Document previewed",
+    download: "Document downloaded",
+    upload: "Document uploaded",
+    login: "Signed in",
+    signup: "Account created",
+  };
+  return labels[action] ?? action;
+}
+
+function shortId(id: string | null) {
+  return id ? id.slice(0, 8) : "—";
 }
