@@ -117,3 +117,8 @@ npm run lint
 npm run build
 npx supabase test db
 ```
+
+The pgTAP suite covers database authorization and audit integrity, but not
+deployed HTTP behavior. Follow [SECURITY-TESTING.md](./SECURITY-TESTING.md)
+to run the production smoke checks with test accounts. AI assistance and its
+verification limits are documented in [PROMPTS.md](./PROMPTS.md).
