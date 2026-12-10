@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(21);
 
 insert into auth.users (
   id, email, encrypted_password, email_confirmed_at,
@@ -77,6 +77,13 @@ values (
   'view'
 );
 
+insert into storage.objects (bucket_id, name, metadata)
+values (
+  'documents',
+  '10000000-0000-4000-8000-000000000001/shared-object',
+  '{"mimetype":"application/pdf","size":128}'
+);
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 select set_config(
@@ -90,6 +97,17 @@ select is(
    where id = '20000000-0000-4000-8000-000000000002'),
   0,
   'changing the document ID does not expose another user''s private document'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from storage.objects
+    where bucket_id = 'documents'
+      and name = '10000000-0000-4000-8000-000000000001/shared-object'
+  ),
+  0,
+  'a view-only recipient cannot directly read the stored object'
 );
 
 select is(
@@ -157,6 +175,59 @@ select is(
   (select public.verify_audit_log_chain()),
   true,
   'the audit hash chain verifies after appending events'
+);
+
+select ok(
+  not has_table_privilege('authenticated', 'public.audit_logs', 'INSERT')
+  and not has_table_privilege('authenticated', 'public.audit_logs', 'UPDATE')
+  and not has_table_privilege('authenticated', 'public.audit_logs', 'DELETE')
+  and not has_table_privilege('authenticated', 'public.audit_logs', 'TRUNCATE'),
+  'authenticated users have no direct audit-log mutation privileges'
+);
+
+reset role;
+update public.document_shares
+set permission = 'download'
+where id = '30000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',
+  true
+);
+
+select is(
+  (
+    select count(*)::integer
+    from storage.objects
+    where bucket_id = 'documents'
+      and name = '10000000-0000-4000-8000-000000000001/shared-object'
+  ),
+  1,
+  'a recipient with download permission can directly read the stored object'
+);
+
+reset role;
+update public.document_shares
+set permission = 'view'
+where id = '30000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',
+  true
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.audit_logs
+    where document_id = '20000000-0000-4000-8000-000000000001'
+  ),
+  0,
+  'a recipient cannot read the owner-visible document audit history'
 );
 
 reset role;
@@ -239,6 +310,19 @@ select throws_ok(
   '42501',
   'not authorized',
   'a revoked recipient immediately loses preview access'
+);
+
+reset role;
+alter table public.audit_logs disable trigger audit_logs_reject_update_delete;
+update public.audit_logs
+set entry_hash = repeat('0', 64)
+where sequence_id = (select max(sequence_id) from public.audit_logs);
+alter table public.audit_logs enable trigger audit_logs_reject_update_delete;
+
+select is(
+  (select public.verify_audit_log_chain()),
+  false,
+  'hash-chain verification detects privileged alteration of an audit entry'
 );
 
 select * from finish();
