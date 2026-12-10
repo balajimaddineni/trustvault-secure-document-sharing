@@ -65,7 +65,10 @@ The local Supabase stack uses Docker. With Compose, the browser-facing URL is
 - Uploads go to a private bucket under a per-user storage path. Direct Storage
   reads are restricted to owners and recipients with download permission.
 - Sharing and revocation use database functions that verify the current
-  authenticated owner. Recipients must have a registered Supabase Auth account.
+  authenticated owner. Document deletion is also owner-checked in the database;
+  it immediately disables access, removes the stored file, and retains the
+  document metadata needed to preserve its audit history. Recipients must have
+  a registered Supabase Auth account.
 - The content route re-checks the current database permission for every
   request. It does not issue reusable signed URLs, so revoked and expired
   grants stop working immediately.
@@ -73,7 +76,7 @@ The local Supabase stack uses Docker. With Compose, the browser-facing URL is
   The inline preview is still content delivered to the viewer's browser; no
   web application can prevent screenshots or copying content that it displays.
   Use a managed DRM viewer if that stronger guarantee is required.
-- Upload, share, revoke, preview, download, and authenticated sign-in events
+- Upload, share, revoke, preview, download, delete, and authenticated sign-in events
   are written to the audit log. Owners can review document activity in the
   workspace; users can see their own account authentication events. Database
   triggers reject audit-row updates, deletes, and truncation, and a SHA-256

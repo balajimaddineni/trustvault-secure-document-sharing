@@ -288,6 +288,16 @@ a {
   border-color: #e3eee8;
 }
 
+.delete-document-action {
+  color: #a45b57;
+}
+
+.delete-document-action:hover:not(:disabled) {
+  color: #a33a32;
+  background: #fff0ef;
+  border-color: #f5d9d6;
+}
+
 .main-panel {
   min-width: 0;
   flex: 1;
