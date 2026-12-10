@@ -1,7 +1,15 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
+<<<<<<< Updated upstream
 select plan(21);
+=======
+<<<<<<< Updated upstream
+select plan(16);
+=======
+select plan(27);
+>>>>>>> Stashed changes
+>>>>>>> Stashed changes
 
 insert into auth.users (
   id, email, encrypted_password, email_confirmed_at,
@@ -312,6 +320,85 @@ select throws_ok(
   'a revoked recipient immediately loses preview access'
 );
 
+<<<<<<< Updated upstream
+=======
+<<<<<<< Updated upstream
+=======
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',
+  true
+);
+
+select throws_ok(
+  $$ select public.delete_document(
+       '20000000-0000-4000-8000-000000000001'
+     ) $$,
+  '42501',
+  'not authorized',
+  'a non-owner cannot delete a document'
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',
+  true
+);
+
+select lives_ok(
+  $$ select public.delete_document(
+       '20000000-0000-4000-8000-000000000001'
+     ) $$,
+  'the owner can delete a document'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.documents
+    where id = '20000000-0000-4000-8000-000000000001'
+  ),
+  0,
+  'deleted documents are no longer visible to their former owner'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from storage.objects
+    where bucket_id = 'documents'
+      and name = '10000000-0000-4000-8000-000000000001/shared-object'
+  ),
+  0,
+  'deleted documents are no longer readable from Storage'
+);
+
+select lives_ok(
+  $$ select public.delete_document(
+       '20000000-0000-4000-8000-000000000001'
+     ) $$,
+  'retrying document deletion is safe'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.audit_logs
+    where document_id = '20000000-0000-4000-8000-000000000001'
+      and actor_id = '10000000-0000-4000-8000-000000000001'
+      and action = 'delete'
+  ),
+  1,
+  'deletion writes exactly one owner-attributed audit event'
+);
+
+>>>>>>> Stashed changes
 reset role;
 alter table public.audit_logs disable trigger audit_logs_reject_update_delete;
 update public.audit_logs
@@ -325,5 +412,9 @@ select is(
   'hash-chain verification detects privileged alteration of an audit entry'
 );
 
+<<<<<<< Updated upstream
+=======
+>>>>>>> Stashed changes
+>>>>>>> Stashed changes
 select * from finish();
 rollback;

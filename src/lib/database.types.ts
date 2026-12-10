@@ -20,6 +20,7 @@ export interface Database {
           mime_type: string;
           size_bytes: number;
           created_at: string;
+          deleted_at: string | null;
         };
         Insert: {
           id?: string;
@@ -29,6 +30,7 @@ export interface Database {
           mime_type: string;
           size_bytes: number;
           created_at?: string;
+          deleted_at?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["documents"]["Insert"]>;
         Relationships: [];
@@ -112,6 +114,10 @@ export interface Database {
       verify_audit_log_chain: {
         Args: Record<PropertyKey, never>;
         Returns: boolean;
+      };
+      delete_document: {
+        Args: { p_document_id: string };
+        Returns: string;
       };
     };
     Enums: {

@@ -84,6 +84,7 @@ export function Workspace({
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [deletingDocumentId, setDeletingDocumentId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -188,6 +189,38 @@ export function Workspace({
       );
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function deleteDocument(document: DocumentRow) {
+    if (
+      !window.confirm(
+        `Delete "${document.name}"? This removes the stored file and immediately revokes all access.`,
+      )
+    ) {
+      return;
+    }
+
+    setMessage("");
+    setErrorMessage("");
+    setDeletingDocumentId(document.id);
+    try {
+      const response = await fetch(`/api/documents/${document.id}`, {
+        method: "DELETE",
+      });
+      const result = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        throw new Error(result.error ?? "The document could not be deleted.");
+      }
+
+      setMessage(`${document.name} was deleted and its access was revoked.`);
+      router.refresh();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "The document could not be deleted.",
+      );
+    } finally {
+      setDeletingDocumentId(null);
     }
   }
 
@@ -426,14 +459,27 @@ export function Workspace({
                                 </a>
                               )}
                               {owned && (
-                                <button
-                                  className="icon-button"
-                                  onClick={() => setShareDocument(document)}
-                                  aria-label={`Manage sharing for ${document.name}`}
-                                  title="Manage sharing"
-                                >
-                                  <Share2 size={16} />
-                                </button>
+                                <>
+                                  <button
+                                    className="icon-button"
+                                    onClick={() => setShareDocument(document)}
+                                    aria-label={`Manage sharing for ${document.name}`}
+                                    title="Manage sharing"
+                                  >
+                                    <Share2 size={16} />
+                                  </button>
+                                  <button
+                                    className="icon-button delete-document-action"
+                                    onClick={() => void deleteDocument(document)}
+                                    disabled={deletingDocumentId === document.id}
+                                    aria-label={`Delete ${document.name}`}
+                                    title="Delete document"
+                                  >
+                                    {deletingDocumentId === document.id
+                                      ? <LoaderCircle className="spin" size={16} />
+                                      : <Trash2 size={16} />}
+                                  </button>
+                                </>
                               )}
                             </div>
                             {ownerShares.length > 0 && (
@@ -808,6 +854,7 @@ function auditActionLabel(action: string) {
     preview: "Document previewed",
     download: "Document downloaded",
     upload: "Document uploaded",
+    delete: "Document deleted",
     login: "Signed in",
     signup: "Account created",
   };
