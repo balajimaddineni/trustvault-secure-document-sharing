@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(27);
+select plan(34);
 
 insert into auth.users (
   id, email, encrypted_password, email_confirmed_at,
@@ -148,11 +148,82 @@ select throws_ok(
   'a non-owner cannot revoke access to a document'
 );
 
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',
+  true
+);
+
+select lives_ok(
+  $$ select public.share_document_with_email(
+       '20000000-0000-4000-8000-000000000001',
+       'viewer@example.test',
+       'view',
+       null
+     ) $$,
+  'the owner can share a document'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.audit_logs
+    where document_id = '20000000-0000-4000-8000-000000000001'
+      and actor_id = '10000000-0000-4000-8000-000000000001'
+      and target_user_id = '10000000-0000-4000-8000-000000000002'
+      and action = 'shared'
+  ),
+  1,
+  'sharing writes exactly one correctly attributed audit event'
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',
+  true
+);
+
 select lives_ok(
   $$ select public.record_document_access(
        '20000000-0000-4000-8000-000000000001', 'preview'
      ) $$,
   'an active view-only recipient can preview a document'
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',
+  true
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.audit_logs
+    where document_id = '20000000-0000-4000-8000-000000000001'
+      and actor_id = '10000000-0000-4000-8000-000000000002'
+      and action = 'preview'
+  ),
+  1,
+  'previewing writes exactly one correctly attributed audit event'
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',
+  true
 );
 
 select lives_ok(
@@ -207,6 +278,34 @@ select is(
   ),
   1,
   'a recipient with download permission can directly read the stored object'
+);
+
+select lives_ok(
+  $$ select public.record_document_access(
+       '20000000-0000-4000-8000-000000000001', 'download'
+     ) $$,
+  'a download-granted recipient can record a download'
+);
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',
+  true
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.audit_logs
+    where document_id = '20000000-0000-4000-8000-000000000001'
+      and actor_id = '10000000-0000-4000-8000-000000000002'
+      and action = 'download'
+  ),
+  1,
+  'downloading writes exactly one correctly attributed audit event'
 );
 
 reset role;
@@ -285,9 +384,33 @@ select is(
 );
 
 reset role;
-update public.document_shares
-set revoked_at = now()
-where id = '30000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',
+  true
+);
+
+select lives_ok(
+  $$ select public.revoke_document_share(
+       '30000000-0000-4000-8000-000000000001'
+     ) $$,
+  'the owner can revoke a document share'
+);
+
+select is(
+  (
+    select count(*)::integer
+    from public.audit_logs
+    where document_id = '20000000-0000-4000-8000-000000000001'
+      and actor_id = '10000000-0000-4000-8000-000000000001'
+      and target_user_id = '10000000-0000-4000-8000-000000000002'
+      and action = 'revoked'
+  ),
+  1,
+  'revoking writes exactly one correctly attributed audit event'
+);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
