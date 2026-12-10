@@ -1,15 +1,8 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-<<<<<<< Updated upstream
-select plan(21);
-=======
-<<<<<<< Updated upstream
-select plan(16);
-=======
+
 select plan(27);
->>>>>>> Stashed changes
->>>>>>> Stashed changes
 
 insert into auth.users (
   id, email, encrypted_password, email_confirmed_at,
@@ -320,10 +313,6 @@ select throws_ok(
   'a revoked recipient immediately loses preview access'
 );
 
-<<<<<<< Updated upstream
-=======
-<<<<<<< Updated upstream
-=======
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
@@ -398,7 +387,6 @@ select is(
   'deletion writes exactly one owner-attributed audit event'
 );
 
->>>>>>> Stashed changes
 reset role;
 alter table public.audit_logs disable trigger audit_logs_reject_update_delete;
 update public.audit_logs
@@ -412,9 +400,5 @@ select is(
   'hash-chain verification detects privileged alteration of an audit entry'
 );
 
-<<<<<<< Updated upstream
-=======
->>>>>>> Stashed changes
->>>>>>> Stashed changes
 select * from finish();
 rollback;
