@@ -71,7 +71,8 @@ checks:
   creates exactly one delete audit event while removing document and Storage
   access.
 - A revoked recipient loses metadata and preview access.
-- Upload, preview, and login actions generate attributable audit records.
+- Upload, share, revoke, preview, download, login, and delete each generate
+  exactly one correctly attributed audit record.
 - Application users cannot mutate audit history; update, delete, and truncate
   attempts are rejected, and the hash chain remains valid.
 
